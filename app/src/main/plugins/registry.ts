@@ -4,10 +4,7 @@
  * with a reason, so a stale setting can never stop a job from starting.
  */
 import { BROWSER_ENGINES, patchrightChrome } from "./browser-engines";
-import { csvExporter, jsonExporter, ndjsonExporter } from "./exporters/file";
-import { googleSheetsExporter } from "./exporters/google-sheets";
-import { hubspotExporter } from "./exporters/hubspot";
-import { webhookExporter } from "./exporters/webhook";
+import { reachengineExporter } from "./exporters/reachengine";
 import { HTTP_CLIENTS, nodeFetchClient } from "./http-clients";
 import {
   platformStatus,
@@ -21,14 +18,7 @@ import {
   type PluginStatus,
 } from "./types";
 
-export const EXPORTERS: readonly ExporterPlugin[] = [
-  csvExporter,
-  jsonExporter,
-  ndjsonExporter,
-  webhookExporter,
-  hubspotExporter,
-  googleSheetsExporter,
-];
+export const EXPORTERS: readonly ExporterPlugin[] = [reachengineExporter];
 
 export function allPlugins(): AnyPlugin[] {
   return [...HTTP_CLIENTS, ...BROWSER_ENGINES, ...EXPORTERS];

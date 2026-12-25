@@ -200,6 +200,7 @@ export interface PluginSettings {
   mcp: { enabled: boolean; port: number; token: string; allowControl: boolean };
   /** How many scans run at the same time (1 to 8); the rest wait in line. */
   maxConcurrentJobs: number;
+  proxies?: string;
 }
 
 /**
@@ -410,8 +411,47 @@ export interface ApiInterface {
   listPlugins(): Promise<PluginInfo[]>;
   getPluginSettings(): Promise<PluginSettings>;
   savePluginSettings(patch: Partial<PluginSettings>): Promise<PluginSettings>;
+  connectReachEngine(payload: {
+    serverUrl: string;
+    email: string;
+    password: string;
+  }): Promise<{ serverUrl: string; email: string }>;
+  getReachEngineAuth(): Promise<{ connected: boolean; serverUrl: string; email: string }>;
+  logoutReachEngine(): Promise<{ ok: boolean }>;
+  getReachEngineTemplates(): Promise<unknown[]>;
+  getReachEngineIdentities(): Promise<unknown[]>;
+  getReachEngineCampaigns(): Promise<unknown[]>;
+  getReachEngineProfile(): Promise<Record<string, unknown>>;
+  previewLeadDistribution(
+    jobId: string,
+    dailyLimit?: number
+  ): Promise<{
+    totalScraped: number;
+    validEmails: number;
+    duplicatesRemoved: number;
+    dailyLimit: number;
+    totalDays: number;
+    batches: Array<{ day: number; count: number }>;
+  }>;
+  pushDistributedLists(payload: {
+    jobId: string;
+    listPrefix: string;
+    dailyLimit: number;
+    templateName?: string;
+  }): Promise<{
+    saved: Array<{
+      day: number;
+      count: number;
+      listName: string;
+      savedListId?: number;
+    }>;
+  }>;
   /** Export a job with a plugin; null when the user cancelled the save dialog. */
-  exportWith(jobId: string, exporterId: string): Promise<ExportResult | null>;
+  exportWith(
+    jobId: string,
+    exporterId: string,
+    opts?: { emailOnly?: boolean }
+  ): Promise<ExportResult | null>;
   runDetectors(): Promise<DetectorReport>;
   /** Download an installable plugin; resolves once it is ready to use. */
   installPlugin(id: string): Promise<void>;

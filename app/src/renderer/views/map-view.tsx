@@ -53,9 +53,10 @@ interface MapViewProps {
   onNavigate: (view: View) => void;
 }
 
-export function MapView(_props: MapViewProps) {
+export function MapView({ onNavigate }: MapViewProps) {
   const [form, setForm] = useState<ScrapeFormState>(DEFAULT_FORM);
   const [showGrid, setShowGrid] = useState(true);
+  const [askCity, setAskCity] = useState(true);
 
   // Start new scans with the default request method from Settings → Plugins,
   // unless the user already picked one in this form.
@@ -65,11 +66,14 @@ export function MapView(_props: MapViewProps) {
       .getPluginSettings()
       .then((s) => {
         if (cancelled) return;
-        setForm((f) =>
-          f.searchTransport === DEFAULT_FORM.searchTransport
-            ? { ...f, searchTransport: s.searchTransport }
-            : f
-        );
+        setForm((f) => ({
+          ...f,
+          searchTransport:
+            f.searchTransport === DEFAULT_FORM.searchTransport
+              ? s.searchTransport
+              : f.searchTransport,
+          proxies: f.proxies || s.proxies || "",
+        }));
       })
       .catch(() => {});
     return () => {
@@ -217,7 +221,7 @@ export function MapView(_props: MapViewProps) {
   }, [form, startScrape]);
 
   return (
-    <div className="flex h-full w-full">
+    <div className="flex h-full w-full overflow-hidden">
       {/* Route column: the scan's settings, docked */}
       <ScrapeConfigPanel
         form={form}
@@ -228,7 +232,7 @@ export function MapView(_props: MapViewProps) {
       />
 
       {/* The map */}
-      <div className="relative min-w-0 flex-1">
+      <div className="relative h-full min-w-0 flex-1 overflow-hidden">
         <MapContainer
           center={[lat, lon]}
           zoom={13}
@@ -238,7 +242,12 @@ export function MapView(_props: MapViewProps) {
         >
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
           <MapInstance mapRef={mapRef} />
-          <ClickHandler onClick={(a, b) => setCenter(a, b)} />
+          <ClickHandler
+            onClick={(a, b) => {
+              setAskCity(false);
+              setCenter(a, b);
+            }}
+          />
           <Marker position={[lat, lon]} draggable eventHandlers={{ dragend: handleMarkerDrag }} />
           <Circle
             center={[lat, lon]}
@@ -261,6 +270,39 @@ export function MapView(_props: MapViewProps) {
           {liveActive && <LiveTilesLayer />}
           {liveActive && <LiveLeadsLayer />}
         </MapContainer>
+
+        {/* Prompt for city when New Scrape opens without an active job */}
+        {!liveActive && askCity && (
+          <div className="absolute inset-0 z-[550] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
+            <div className="w-full max-w-md rounded-[var(--radius-sheet)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-5 shadow-[var(--shadow-pop)]">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                Which city do you want to scrape?
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Search for a city, area, or country to center the map.
+              </p>
+              <div className="mt-4">
+                <LocationSearch
+                  autoFocus
+                  placeholder="Enter city name (e.g. Mumbai, London, New York)…"
+                  onSelect={(a, b, bounds) => {
+                    setAskCity(false);
+                    handleLocationSelect(a, b, bounds);
+                  }}
+                />
+              </div>
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setAskCity(false)}
+                  className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Or pick on map →
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Place search and the tile preview toggle, on the map */}
         <div className="pointer-events-none absolute inset-x-4 top-4 z-[500] flex items-start justify-between gap-3 max-[960px]:flex-col">
@@ -291,10 +333,7 @@ export function MapView(_props: MapViewProps) {
 
       {/* The live board, docked */}
       {liveActive && (
-        <LiveScanPanel
-          onViewResults={(id, name) => setResultsFor({ id, name })}
-          onExport={(id) => exportJob.mutate(id)}
-        />
+        <LiveScanPanel onShowLeads={() => onNavigate?.("jobs")} />
       )}
 
       <ResultsDialog

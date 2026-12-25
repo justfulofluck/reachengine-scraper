@@ -1,11 +1,11 @@
 {
-  "name": "gmaps-scraper-desktop",
+  "name": "reachengine-scraper-desktop",
   "version": "2.4.1",
-  "description": "Google Maps Leads Scraper — tile-by-tile business lead extraction",
+  "description": "ReachEngine Scraper — tile-by-tile business lead extraction",
   "main": "dist/main/index.js",
   "private": true,
   "scripts": {
-    "dev": "npm run build:main && concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "dev": "npm run build:main && concurrently \"vite\" \"wait-on http://localhost:5173 && electron --no-sandbox .\"",
     "build:main": "tsc -p tsconfig.main.json && tsc -p tsconfig.preload.json",
     "build": "npm run build:main && vite build",
     "bundle:browsers": "node scripts/bundle-browsers.mjs",

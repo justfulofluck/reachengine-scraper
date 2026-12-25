@@ -1,7 +1,6 @@
 import { ChevronDown, Loader2, Play } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { computeGridCellCount } from "@/components/grid-overlay";
-import { ProxyIndicator } from "@/components/proxy-indicator";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -16,7 +15,6 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
-import { LANGUAGES } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
 export interface ScrapeFormState {
@@ -209,7 +207,7 @@ export function ScrapeConfigPanel({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex h-full w-[clamp(17rem,24vw,22rem)] shrink-0 flex-col border-r border-[var(--color-rule)] bg-background"
+      className="flex h-full w-[clamp(17rem,24vw,22rem)] shrink-0 flex-col overflow-hidden border-r border-[var(--color-rule)] bg-background"
       aria-label="New scan"
     >
       <div className="border-b border-[var(--color-rule)] px-4 pb-3 pt-4">
@@ -219,7 +217,7 @@ export function ScrapeConfigPanel({
         </p>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <Section step={1} title="What to find">
           <div className="space-y-1.5">
             <FieldLabel htmlFor="job-keywords">Keywords, one per line</FieldLabel>
@@ -278,50 +276,11 @@ export function ScrapeConfigPanel({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <FieldLabel>Language</FieldLabel>
-              <Select value={form.lang} onValueChange={(v) => onChange({ lang: v })}>
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGUAGES.map((l) => (
-                    <SelectItem key={l.value} value={l.value} className="text-xs">
-                      {l.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
           <Hint>{STRATEGY_OPTIONS.find((s) => s.value === form.strategy)?.description ?? ""}</Hint>
         </Section>
 
         <Section step={2} title="Where">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <FieldLabel htmlFor="lat">Latitude</FieldLabel>
-              <Input
-                id="lat"
-                type="number"
-                step="any"
-                value={form.lat}
-                onChange={(e) => onChange({ lat: e.target.value })}
-                className="h-9 text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <FieldLabel htmlFor="lon">Longitude</FieldLabel>
-              <Input
-                id="lon"
-                type="number"
-                step="any"
-                value={form.lon}
-                onChange={(e) => onChange({ lon: e.target.value })}
-                className="h-9 text-xs"
-              />
-            </div>
-          </div>
           <div className="space-y-2">
             <div className="flex items-baseline justify-between">
               <FieldLabel>Radius</FieldLabel>
@@ -371,17 +330,6 @@ export function ScrapeConfigPanel({
             </div>
             <div className="flex items-start gap-2.5">
               <Checkbox
-                id="fastmode"
-                checked={form.fastMode}
-                onCheckedChange={(v) => onChange({ fastMode: v === true })}
-                className="mt-0.5"
-              />
-              <Label htmlFor="fastmode" className="cursor-pointer text-xs font-normal leading-snug">
-                Fast mode (reduced data)
-              </Label>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <Checkbox
                 id="place-pages"
                 checked={form.placePages}
                 onCheckedChange={(v) => onChange({ placePages: v === true })}
@@ -392,20 +340,6 @@ export function ScrapeConfigPanel({
                 className="cursor-pointer text-xs font-normal leading-snug"
               >
                 Full place pages (owner, review snippets), slower
-              </Label>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <Checkbox
-                id="monitor-reviews"
-                checked={form.monitorReviews}
-                onCheckedChange={(v) => onChange({ monitorReviews: v === true })}
-                className="mt-0.5"
-              />
-              <Label
-                htmlFor="monitor-reviews"
-                className="cursor-pointer text-xs font-normal leading-snug"
-              >
-                Monitor reviews across runs
               </Label>
             </div>
             {form.monitorReviews && (
@@ -484,9 +418,6 @@ export function ScrapeConfigPanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="api" className="text-xs">
-                  Standard (direct request)
-                </SelectItem>
                 <SelectItem value="page" className="text-xs">
                   Browser fetch (real Chrome fingerprint, experimental)
                 </SelectItem>
@@ -498,25 +429,6 @@ export function ScrapeConfigPanel({
             <Hint>
               Blocked or empty results? Try browser fetch or impit and compare. The default comes
               from Settings → Plugins; impit falls back to standard if it isn&apos;t available.
-            </Hint>
-          </div>
-        </Section>
-
-        <Section step={4} title="Proxies" defaultOpen={false}>
-          <div className="space-y-1.5">
-            <FieldLabel htmlFor="proxies">Proxy list, one per line</FieldLabel>
-            <Textarea
-              id="proxies"
-              rows={3}
-              placeholder={"socks5://127.0.0.1:9050\nhttp://user:pass@proxy:8080"}
-              value={form.proxies}
-              onChange={(e) => onChange({ proxies: e.target.value })}
-              className="text-xs"
-            />
-            <ProxyIndicator proxyText={form.proxies} />
-            <Hint>
-              Long scans can trigger Google rate limits. Rotating residential proxies keep the grid
-              running; each one is health-checked before the job starts.
             </Hint>
           </div>
         </Section>

@@ -5,7 +5,7 @@
  * stuck, and a timetable of what just happened.
  */
 import L from "leaflet";
-import { Download, Loader2, Pause, Play, Square, Table2, X } from "lucide-react";
+import { CloudUpload, Loader2, Pause, Play, Square, Table2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CircleMarker, Rectangle, Tooltip } from "react-leaflet";
 import { toast } from "sonner";
@@ -197,11 +197,9 @@ function statusLine(status: string, stopping: null | "pause" | "stop"): string {
 }
 
 export function LiveScanPanel({
-  onViewResults,
-  onExport,
+  onShowLeads,
 }: {
-  onViewResults: (jobId: string, name: string) => void;
-  onExport: (jobId: string) => void;
+  onShowLeads: () => void;
 }) {
   const live = useLiveScan();
   const running = live.status === "running" || live.status === "pending";
@@ -482,24 +480,14 @@ export function LiveScanPanel({
         </ol>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 border-t border-board-rule p-4">
+      <div className="border-t border-board-rule p-4">
         <Button
           variant="outline"
           size="sm"
-          className={boardButton}
-          disabled={leads === 0}
-          onClick={() => onViewResults(jobId, live.jobName)}
+          className={boardButton + " w-full"}
+          onClick={onShowLeads}
         >
-          <Table2 /> Results
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className={boardButton}
-          disabled={leads === 0}
-          onClick={() => onExport(jobId)}
-        >
-          <Download /> Export CSV
+          <Table2 /> Show Leads
         </Button>
       </div>
     </aside>

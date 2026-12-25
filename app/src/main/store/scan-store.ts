@@ -135,6 +135,7 @@ const SCHEMA = `
     PRIMARY KEY (job_id, place_key)
   );
   CREATE INDEX IF NOT EXISTS places_job_stage ON places (job_id, stage);
+  CREATE INDEX IF NOT EXISTS places_key_idx ON places (place_key);
   CREATE INDEX IF NOT EXISTS tiles_job_status ON tiles (job_id, status);
 `;
 
@@ -282,6 +283,12 @@ export class ScanStore {
   }
 
   // ─── Places ─────────────────────────────────────────────────────────────
+
+  /** True if this place_key already exists in any saved/previous job. */
+  hasPlaceKey(key: string): boolean {
+    const row = this.db.prepare("SELECT 1 FROM places WHERE place_key = ? LIMIT 1").get(key);
+    return row !== undefined;
+  }
 
   /** Insert a newly discovered place. Returns false if it was already known. */
   addPlace(jobId: string, keyword: string, entry: Entry): boolean {

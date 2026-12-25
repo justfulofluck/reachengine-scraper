@@ -548,7 +548,10 @@ export class ScraperEngine {
               deadline,
               emit: this.emit,
               blockCooldownMs: blockCooldownMs(),
-              addPlace: (e) => store.addPlace(jobId, keyword, e),
+              addPlace: (e) => {
+                if (store.hasPlaceKey(placeKey(e))) return false;
+                return store.addPlace(jobId, keyword, e);
+              },
               onNewPlaces: (entries) => {
                 for (const entry of entries) pipeline!.push({ keyword, entry, context });
                 this.emitCounts(jobId);
@@ -570,6 +573,7 @@ export class ScraperEngine {
               jobId,
             });
             for (const entry of entries) {
+              if (store && store.hasPlaceKey(placeKey(entry))) continue;
               if (!store || store.addPlace(jobId, keyword, entry))
                 pipeline.push({ keyword, entry, context });
             }

@@ -43,7 +43,19 @@ const api: ApiInterface = {
   listPlugins: () => ipcRenderer.invoke("plugins:list"),
   getPluginSettings: () => ipcRenderer.invoke("plugins:settings"),
   savePluginSettings: (patch) => ipcRenderer.invoke("plugins:save", patch),
-  exportWith: (jobId, exporterId) => ipcRenderer.invoke("plugins:export", jobId, exporterId),
+  connectReachEngine: (payload) => ipcRenderer.invoke("reachengine:connect", payload),
+  getReachEngineAuth: () => ipcRenderer.invoke("reachengine:status"),
+  logoutReachEngine: () => ipcRenderer.invoke("reachengine:logout"),
+  getReachEngineTemplates: () => ipcRenderer.invoke("reachengine:templates"),
+  getReachEngineIdentities: () => ipcRenderer.invoke("reachengine:identities"),
+  getReachEngineCampaigns: () => ipcRenderer.invoke("reachengine:campaigns"),
+  getReachEngineProfile: () => ipcRenderer.invoke("reachengine:profile"),
+  previewLeadDistribution: (jobId, dailyLimit) =>
+    ipcRenderer.invoke("reachengine:preview-distribution", jobId, dailyLimit),
+  pushDistributedLists: (payload) =>
+    ipcRenderer.invoke("reachengine:push-distributed-lists", payload),
+  exportWith: (jobId, exporterId, opts) =>
+    ipcRenderer.invoke("plugins:export", jobId, exporterId, opts),
   runDetectors: () => ipcRenderer.invoke("plugins:detectors"),
   installPlugin: (id) => ipcRenderer.invoke("plugins:install", id),
   uninstallPlugin: (id) => ipcRenderer.invoke("plugins:uninstall", id),

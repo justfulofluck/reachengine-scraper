@@ -10,14 +10,11 @@
  * on macOS the app says a new version exists and opens its download page.
  */
 
-const RELEASES = "https://github.com/userisaziz/google-maps-leads-scraper/releases";
+const RELEASES = "https://mailer.blueglobaltechnology.com/downloads/scraper";
 
 /** The page for one release, or the latest release when the version is missing or odd. */
-export function releasePageUrl(version?: string): string {
-  const v = (version ?? "").trim().replace(/^v/i, "");
-  return /^\d+\.\d+\.\d+(?:[-+.][\w.-]+)?$/.test(v)
-    ? `${RELEASES}/tag/v${v}`
-    : `${RELEASES}/latest`;
+export function releasePageUrl(_version?: string): string {
+  return RELEASES;
 }
 
 /** True when updates must be installed by hand (unsigned macOS builds). */

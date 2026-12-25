@@ -1,15 +1,16 @@
-appId: com.gosom.gmaps-scraper
-productName: Google Maps Leads Scraper
+appId: com.reachengine.scraper
+productName: ReachEngine Scraper
 publish:
-  provider: github
-  owner: userisaziz
-  repo: google-maps-leads-scraper
-  releaseType: release
+  provider: generic
+  url: https://mailer.blueglobaltechnology.com/downloads/scraper/
 directories:
   output: release
   buildResources: build
+afterPack: scripts/after-pack.mjs
 files:
   - dist/**/*
+  - build/icon.png
+  - build/icon.ico
   - node_modules/**/*
   - "!node_modules/patchright/.local-browsers/**/*"
 # Native SQLite (Camoufox's WebGL database) can't read files inside app.asar,
@@ -31,7 +32,11 @@ nsis:
   allowToChangeInstallationDirectory: true
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
-  artifactName: GoogleMapsLeadsScraper-Setup-${version}.exe
+  installerHeaderIcon: build/icon.ico
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ReachEngine Scraper
+  artifactName: ReachEngineScraper-Setup-${version}.exe
 mac:
   target:
     - target: dmg
@@ -55,13 +60,13 @@ linux:
         - x64
   icon: build/icon.png
   category: Utility
-  artifactName: GoogleMapsLeadsScraper-${version}.AppImage
+  artifactName: ReachEngineScraper-${version}.AppImage
   extraResources:
     - from: browsers/linux-${arch}
       to: playwright-browsers
       filter: ["**/*"]
 dmg:
-  artifactName: GoogleMapsLeadsScraper-${version}-${arch}.dmg
+  artifactName: ReachEngineScraper-${version}-${arch}.dmg
   contents:
     - x: 130
       y: 220

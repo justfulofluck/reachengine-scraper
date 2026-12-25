@@ -17,6 +17,12 @@ import { JobIdSchema } from "./schemas";
 import { buildJob } from "./jobs-service";
 import { CampaignService } from "./campaign-service";
 import { fileStem, writeCampaignCsv } from "./campaign-export";
+import { distributeLeads, type LeadDistributionPreview } from "./lead-distribution";
+import {
+  fetchReachEngineJson,
+  postReachEngineJson,
+  saveEntriesToReachEngine,
+} from "./plugins/exporters/reachengine";
 import { searchBoundaries } from "./geo-search";
 import { AreaCampaignStartSchema, CampaignStartSchema, GroupJobsSchema } from "./schemas";
 import { CampaignStore } from "./store/campaigns";
@@ -115,7 +121,6 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     DATA_FOLDER,
     (channel, data) => {
       emit(getWindow(), channel, data);
-      if (channel === "job:completed" && typeof data === "string") void autoExport(data);
     },
     jobStore,
     telemetry,
@@ -124,33 +129,6 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     () => pluginSettings?.getPublic() ?? null
   );
   engine.setMaxConcurrent(pluginSettings.getPublic().maxConcurrentJobs);
-
-  /** Run every exporter marked "auto" once a job completes. */
-  async function autoExport(jobId: string): Promise<void> {
-    const job = jobStore?.get(jobId);
-    if (!job || !scanStore || !pluginSettings) return;
-    for (const [id, ex] of Object.entries(pluginSettings.getPublic().exporters)) {
-      const exporter = getExporter(id);
-      if (!ex.autoOnComplete || !exporter) continue;
-      const filePath =
-        exporter.target === "file"
-          ? path.join(EXPORTS_FOLDER, `${jobId}.${exporter.fileExtension}`)
-          : undefined;
-      if (filePath) fs.mkdirSync(EXPORTS_FOLDER, { recursive: true });
-      try {
-        const result = await runExport(id, leadSource(scanStore, jobId, job.name), {
-          config: pluginSettings.exporterConfig(id),
-          filePath,
-        });
-        log.info(`Auto-export ${id} for ${jobId}: ${result.exported} leads → ${result.location}`);
-        emit(getWindow(), "plugins:exported", { jobId, exporter: id, auto: true, ...result });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        log.warn(`Auto-export ${id} for ${jobId} failed: ${message}`);
-        emit(getWindow(), "plugins:export-failed", { jobId, exporter: id, auto: true, message });
-      }
-    }
-  }
 
   // ─── MCP server ─────────────────────────────────────────────────────────────
 
@@ -345,24 +323,20 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
   });
   ipcMain.handle("campaign:details", (_e, id: string) => campaigns.details(String(id)));
   ipcMain.handle("campaign:export", async (_e, id: string) => {
-    const win = getWindow();
-    if (!win) return null;
     const details = campaigns.details(String(id));
     if (!details) throw new Error("Campaign not found");
     const merged = campaigns.mergedLeads(String(id));
-    if (merged.leads.length === 0) throw new Error("No leads to export yet");
-    const { filePath } = await dialog.showSaveDialog(win, {
-      title: "Export campaign",
-      defaultPath: `${fileStem(details.summary.name)}.csv`,
-      filters: [
-        { name: "CSV Files", extensions: ["csv"] },
-        { name: "All Files", extensions: ["*"] },
-      ],
+    if (merged.leads.length === 0) throw new Error("No leads to save yet");
+    const config = pluginSettings?.get().exporters.reachengine?.config ?? {};
+    const res = await saveEntriesToReachEngine({
+      sessionId: `desktop-campaign-${id}`,
+      listName: details.summary.name,
+      entries: merged.leads.map((l) => l.entry),
+      total: merged.leads.length,
+      config,
     });
-    if (!filePath) return null;
-    writeCampaignCsv(filePath, merged.leads);
     return {
-      path: filePath,
+      path: res.location,
       count: merged.leads.length,
       duplicatesRemoved: merged.duplicatesRemoved,
       outsideArea: merged.outsideArea,
@@ -501,7 +475,204 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     return saved;
   });
 
-  ipcMain.handle("plugins:export", async (_e, id: string, exporterId: string) => {
+  ipcMain.handle(
+    "reachengine:connect",
+    async (_e, payload: { serverUrl: string; email: string; password: string }) => {
+      const baseUrl = String(payload?.serverUrl ?? "")
+        .trim()
+        .replace(/\/+$/, "");
+      if (!/^https?:\/\//i.test(baseUrl)) {
+        throw new Error("Server URL must start with http:// or https://");
+      }
+      const email = String(payload?.email ?? "").trim();
+      const password = String(payload?.password ?? "");
+      if (!email || !password) {
+        throw new Error("Email and password are required");
+      }
+
+      const res = await fetch(`${baseUrl}/api/auth/login/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        access?: string;
+        error?: string;
+        detail?: string;
+        user?: { email?: string };
+      };
+      if (!res.ok || !data.access) {
+        throw new Error(data.error || data.detail || `Login failed (${res.status})`);
+      }
+
+      const accountEmail = data.user?.email || email;
+      const setCookies =
+        typeof res.headers.getSetCookie === "function"
+          ? res.headers.getSetCookie()
+          : [res.headers.get("set-cookie") ?? ""];
+      const refreshCookie = setCookies
+        .join("; ")
+        .match(/refresh_token=([^;]+)/)?.[1] ?? "";
+
+      const current = pluginSettings!.get();
+      const prevAuto = current.exporters.reachengine?.autoOnComplete;
+      pluginSettings!.update({
+        exporters: {
+          reachengine: {
+            config: {
+              serverUrl: baseUrl,
+              accessToken: data.access,
+              refreshToken: refreshCookie,
+              accountEmail,
+            },
+            autoOnComplete: prevAuto ?? true,
+          },
+        },
+      });
+      return { serverUrl: baseUrl, email: accountEmail };
+    }
+  );
+
+  ipcMain.handle("reachengine:status", () => {
+    const cfg = pluginSettings?.get().exporters.reachengine?.config ?? {};
+    const serverUrl = String(cfg.serverUrl ?? "").trim();
+    const token = String(cfg.accessToken ?? "").trim();
+    const email = String(cfg.accountEmail ?? "").trim();
+    return {
+      connected: Boolean(serverUrl && token),
+      serverUrl: serverUrl || "https://mailer.blueglobaltechnology.com",
+      email,
+    };
+  });
+
+  ipcMain.handle("reachengine:logout", () => {
+    const current = pluginSettings?.get().exporters.reachengine;
+    const serverUrl = String(current?.config?.serverUrl ?? "https://mailer.blueglobaltechnology.com");
+    pluginSettings?.update({
+      exporters: {
+        reachengine: {
+          config: { serverUrl, accessToken: "", accountEmail: "" },
+          autoOnComplete: false,
+        },
+      },
+    });
+    return { ok: true };
+  });
+
+  const fetchFromReachEngine = async <T>(apiPath: string): Promise<T> => {
+    const current = pluginSettings?.get().exporters.reachengine;
+    const cfg = current?.config ?? {};
+    return fetchReachEngineJson<T>(apiPath, cfg, {
+      onTokenRefreshed: (newToken) => {
+        pluginSettings?.update({
+          exporters: {
+            reachengine: {
+              config: { ...cfg, accessToken: newToken },
+              autoOnComplete: current?.autoOnComplete ?? false,
+            },
+          },
+        });
+      },
+    });
+  };
+
+  ipcMain.handle("reachengine:templates", () => fetchFromReachEngine<unknown[]>("/api/templates/"));
+  ipcMain.handle("reachengine:identities", () => fetchFromReachEngine<unknown[]>("/api/identities/"));
+  ipcMain.handle("reachengine:campaigns", () => fetchFromReachEngine<unknown[]>("/api/campaigns/"));
+  ipcMain.handle("reachengine:profile", () =>
+    fetchFromReachEngine<Record<string, unknown>>("/api/auth/me/")
+  );
+  ipcMain.handle(
+    "reachengine:preview-distribution",
+    (_e, id: string, dailyLimit?: number): LeadDistributionPreview => {
+      const jobId = validId(id);
+      if (!scanStore) throw new Error("Store not ready");
+      const all: ReturnType<typeof scanStore.places> = [];
+      let offset = 0;
+      const pageSize = 1000;
+      while (true) {
+        const batch = scanStore.places(jobId, { limit: pageSize, offset });
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+        offset += pageSize;
+      }
+      const dist = distributeLeads(all, { dailyLimit });
+      return {
+        totalScraped: dist.totalScraped,
+        validEmails: dist.validEmails,
+        duplicatesRemoved: dist.duplicatesRemoved,
+        dailyLimit: dist.dailyLimit,
+        totalDays: dist.totalDays,
+        batches: dist.batches.map((b) => ({ day: b.day, count: b.count })),
+      };
+    }
+  );
+
+  ipcMain.handle(
+    "reachengine:push-distributed-lists",
+    async (
+      _e,
+      payload: {
+        jobId: string;
+        listPrefix: string;
+        dailyLimit: number;
+        templateName?: string;
+      }
+    ) => {
+      const jobId = validId(payload.jobId);
+      if (!scanStore) throw new Error("Store not ready");
+      const current = pluginSettings?.get().exporters.reachengine;
+      const cfg = current?.config ?? {};
+
+      const all: ReturnType<typeof scanStore.places> = [];
+      let offset = 0;
+      const pageSize = 1000;
+      while (true) {
+        const batch = scanStore.places(jobId, { limit: pageSize, offset });
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+        offset += pageSize;
+      }
+
+      const dist = distributeLeads(all, { dailyLimit: payload.dailyLimit });
+      if (dist.validEmails === 0 || dist.batches.length === 0) {
+        throw new Error("No valid email leads found in this job.");
+      }
+
+      const savedLists: Array<{
+        day: number;
+        count: number;
+        listName: string;
+        savedListId?: number;
+      }> = [];
+
+      const tplTag = payload.templateName?.trim() ? ` [${payload.templateName.trim()}]` : "";
+      for (const batch of dist.batches) {
+        const dayLabel = dist.totalDays > 1 ? ` - Day ${batch.day}` : "";
+        const listName = `${payload.listPrefix}${tplTag}${dayLabel}`;
+        const saved = await saveEntriesToReachEngine({
+          sessionId: `desktop-${jobId}-day${batch.day}-${Date.now()}`,
+          listName,
+          entries: batch.entries,
+          total: batch.count,
+          config: cfg,
+        });
+
+        savedLists.push({
+          day: batch.day,
+          count: batch.count,
+          listName,
+          savedListId: saved.savedListId,
+        });
+      }
+
+      return { saved: savedLists };
+    }
+  );
+
+  ipcMain.handle(
+    "plugins:export",
+    async (_e, id: string, exporterId: string, opts?: { emailOnly?: boolean }) => {
     const jobId = validId(id);
     const job = jobStore?.get(jobId);
     const exporter = getExporter(String(exporterId));
@@ -525,7 +696,10 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     }
     const config = pluginSettings!.exporterConfig(exporter.meta.id);
     let last = 0;
-    const result = await runExport(exporter.meta.id, leadSource(scanStore, jobId, job.name), {
+    const source = leadSource(scanStore, jobId, job.name, {
+      emailOnly: Boolean(opts?.emailOnly),
+    });
+    const result = await runExport(exporter.meta.id, source, {
       config,
       filePath,
       onProgress: (done, total) => {

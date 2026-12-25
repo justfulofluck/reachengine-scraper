@@ -1,29 +1,23 @@
-import { Check, Download, FolderOpen, Loader2, Moon, RefreshCw, Sun } from "lucide-react";
+import { Check, Download, Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PluginsSettings } from "@/components/plugins-settings";
+import { ProxyIndicator } from "@/components/proxy-indicator";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useTheme } from "@/hooks/use-theme";
-import { api, onEvent } from "@/lib/wails";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/wails";
 import type { SelectorStat } from "@/lib/wails";
 import { cn } from "@/lib/utils";
 
 export function SettingsView() {
-  const { theme, setTheme } = useTheme();
-
   const [pwInstalled, setPwInstalled] = useState<boolean | null>(null);
   const [pwInstalling, setPwInstalling] = useState(false);
   const [selectorHealth, setSelectorHealth] = useState<SelectorStat[] | null>(null);
-  const [updateState, setUpdateState] = useState<
-    "idle" | "checking" | "available" | "downloading" | "downloaded" | "error"
-  >("idle");
-  const [updateVersion, setUpdateVersion] = useState("");
-  // True when this build cannot install an update itself (unsigned macOS): offer the download page.
-  const [updateManual, setUpdateManual] = useState(false);
-  const [updateError, setUpdateError] = useState("");
-  const [downloadPercent, setDownloadPercent] = useState(0);
   const [appInfo, setAppInfo] = useState<Record<string, string>>({});
+  const [proxies, setProxies] = useState("");
+  const [savingProxies, setSavingProxies] = useState(false);
 
   useEffect(() => {
     api
@@ -38,47 +32,23 @@ export function SettingsView() {
       .getSelectorHealth()
       .then(setSelectorHealth)
       .catch(() => setSelectorHealth(null));
-
-    const unsub = onEvent("updater:status", (data: unknown) => {
-      const s = data as {
-        status: string;
-        version?: string;
-        message?: string;
-        percent?: number;
-        manual?: boolean;
-      };
-      switch (s.status) {
-        case "checking":
-          setUpdateState("checking");
-          break;
-        case "available":
-          setUpdateState("available");
-          setUpdateVersion(s.version || "");
-          setUpdateManual(!!s.manual);
-          break;
-        case "not-available":
-          setUpdateState("idle");
-          toast.success("You're on the latest version");
-          break;
-        case "downloading":
-          setUpdateState("downloading");
-          setDownloadPercent(Math.round(s.percent || 0));
-          break;
-        case "downloaded":
-          setUpdateState("downloaded");
-          setUpdateVersion(s.version || "");
-          toast.success(`Update v${s.version} downloaded. Click install to apply it`);
-          break;
-        case "error":
-          setUpdateState("error");
-          setUpdateError(s.message || "Unknown error");
-          setUpdateManual(!!s.manual);
-          if (s.version) setUpdateVersion(s.version);
-          break;
-      }
-    });
-    return unsub;
+    api
+      .getPluginSettings()
+      .then((s) => setProxies(s.proxies ?? ""))
+      .catch(() => {});
   }, []);
+
+  const saveProxies = async () => {
+    setSavingProxies(true);
+    try {
+      await api.savePluginSettings({ proxies });
+      toast.success("Proxies saved");
+    } catch (err) {
+      toast.error(`Failed to save proxies: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSavingProxies(false);
+    }
+  };
 
   const installPlaywright = async () => {
     setPwInstalling(true);
@@ -92,78 +62,12 @@ export function SettingsView() {
     }
   };
 
-  const openDataFolder = async () => {
-    try {
-      await api.openDataFolder();
-    } catch (err) {
-      toast.error(
-        `Failed to open data folder: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
-  };
-
-  const handleCheckUpdate = async () => {
-    setUpdateState("checking");
-    setUpdateError("");
-    try {
-      const res = await api.checkForUpdate();
-      if (!res.triggered) {
-        setUpdateState("idle");
-        toast.info("Update checks are disabled in development mode");
-      }
-    } catch (err) {
-      setUpdateState("error");
-      setUpdateError(String(err));
-    }
-  };
-
-  const handleInstallUpdate = async () => {
-    try {
-      await api.installUpdate();
-    } catch (err) {
-      toast.error(`Failed to install update: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
-
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto max-w-2xl px-6 py-6">
         <h1 className="mb-6 text-xl font-bold tracking-tight">Settings</h1>
 
         <div className="space-y-5">
-          {/* Appearance */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Appearance</CardTitle>
-              <CardDescription className="text-xs">Choose your theme</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-3">
-                {(["light", "dark"] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setTheme(t)}
-                    aria-pressed={theme === t}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-[var(--radius-control)] border px-4 py-3 text-sm font-medium transition-colors duration-[var(--dur-micro)] cursor-pointer",
-                      theme === t
-                        ? "border-[var(--color-accent)] bg-[var(--tint-accent)] text-[var(--text-accent)]"
-                        : "border-[var(--color-rule)] bg-[var(--color-paper-3)] text-foreground hover:bg-[var(--color-fill-1)]"
-                    )}
-                  >
-                    {t === "light" ? (
-                      <Sun className="h-[15px] w-[15px]" />
-                    ) : (
-                      <Moon className="h-[15px] w-[15px]" />
-                    )}
-                    <span>{t === "light" ? "Platform (light)" : "Night (dark)"}</span>
-                    {theme === t && <Check className="ml-auto h-[15px] w-[15px]" />}
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
           {/* Browser */}
           <Card>
             <CardHeader className="pb-3">
@@ -203,6 +107,38 @@ export function SettingsView() {
             </CardContent>
           </Card>
 
+          {/* Proxies */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Proxies</CardTitle>
+              <CardDescription className="text-xs">
+                Long scans can trigger Google rate limits. Rotating residential proxies keep the
+                grid running; each one is health-checked before a job starts.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="settings-proxies" className="text-xs">
+                  Proxy list, one per line
+                </Label>
+                <Textarea
+                  id="settings-proxies"
+                  rows={4}
+                  placeholder={"socks5://127.0.0.1:9050\nhttp://user:pass@proxy:8080"}
+                  value={proxies}
+                  onChange={(e) => setProxies(e.target.value)}
+                  className="text-xs font-mono"
+                  spellCheck={false}
+                />
+                <ProxyIndicator proxyText={proxies} />
+              </div>
+              <Button size="sm" onClick={() => void saveProxies()} disabled={savingProxies}>
+                {savingProxies ? <Loader2 className="motion-safe:animate-spin" /> : <Save />}
+                {savingProxies ? "Saving…" : "Save Proxies"}
+              </Button>
+            </CardContent>
+          </Card>
+
           {/* Avoiding blocks */}
           <Card>
             <CardHeader className="pb-3">
@@ -224,7 +160,7 @@ export function SettingsView() {
                   fast.
                 </li>
                 <li>
-                  For big or daily jobs add rotating residential proxies (Advanced options), ideally
+                  For big or daily jobs add rotating residential proxies in Settings above, ideally
                   in the country you are scraping. Website checks go direct (not through proxies),
                   which saves proxy bandwidth.
                 </li>
@@ -242,89 +178,6 @@ export function SettingsView() {
           {/* Plugins: engines, exporters, MCP, detector check */}
           <h2 className="pt-2 text-sm font-semibold tracking-tight">Plugins</h2>
           <PluginsSettings />
-
-          {/* Data */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Data</CardTitle>
-              <CardDescription className="text-xs">
-                Where your scraped results are stored
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="outline" size="sm" onClick={() => void openDataFolder()}>
-                <FolderOpen />
-                Open Data Folder
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Updates */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Software Updates</CardTitle>
-              <CardDescription className="text-xs">
-                Version {appInfo.version ?? "…"}. Check for new versions or install a downloaded
-                update.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center gap-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleCheckUpdate()}
-                  disabled={updateState === "checking" || updateState === "downloading"}
-                >
-                  {updateState === "checking" ? (
-                    <Loader2 className="motion-safe:animate-spin" />
-                  ) : (
-                    <RefreshCw />
-                  )}
-                  {updateState === "checking" ? "Checking…" : "Check for Updates"}
-                </Button>
-                {updateState === "downloaded" && (
-                  <Button size="sm" onClick={() => void handleInstallUpdate()}>
-                    <Download />
-                    Install v{updateVersion}
-                  </Button>
-                )}
-              </div>
-              {updateState === "downloading" && (
-                <p className="text-xs text-muted-foreground">
-                  Downloading update… {downloadPercent}%
-                </p>
-              )}
-              {updateState === "available" && updateManual && (
-                <div className="space-y-2">
-                  <p className="text-xs text-success">
-                    Version {updateVersion} is available. This build is not code-signed, so macOS
-                    cannot install it for you: download it and replace the app.
-                  </p>
-                  <Button size="sm" onClick={() => void api.openReleasePage(updateVersion)}>
-                    <Download />
-                    Download v{updateVersion}
-                  </Button>
-                </div>
-              )}
-              {updateState === "available" && !updateManual && (
-                <p className="text-xs text-success">
-                  Update v{updateVersion} available, downloading automatically
-                </p>
-              )}
-              {updateState === "error" && <p className="text-xs text-destructive">{updateError}</p>}
-              {updateState === "error" && updateManual && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void api.openReleasePage(updateVersion)}
-                >
-                  <Download />
-                  Open the download page
-                </Button>
-              )}
-            </CardContent>
-          </Card>
 
           {/* Scraper Health */}
           <Card>
@@ -375,7 +228,7 @@ export function SettingsView() {
           </Card>
 
           <p className="pb-2 text-center text-xs text-muted-foreground">
-            Google Maps Leads Scraper {appInfo.version ?? ""}
+            ReachEngine Scraper {appInfo.version ?? ""}
           </p>
         </div>
       </div>

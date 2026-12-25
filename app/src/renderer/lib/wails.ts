@@ -135,8 +135,33 @@ export const api = {
   getPluginSettings: (): Promise<PluginSettings> => callApi((a) => a.getPluginSettings()),
   savePluginSettings: (patch: Partial<PluginSettings>): Promise<PluginSettings> =>
     callApi((a) => a.savePluginSettings(patch)),
-  exportWith: (jobId: string, exporterId: string): Promise<ExportResult | null> =>
-    callApi((a) => a.exportWith(jobId, exporterId)),
+  connectReachEngine: (payload: {
+    serverUrl: string;
+    email: string;
+    password: string;
+  }): Promise<{ serverUrl: string; email: string }> =>
+    callApi((a) => a.connectReachEngine(payload)),
+  getReachEngineAuth: (): Promise<{ connected: boolean; serverUrl: string; email: string }> =>
+    callApi((a) => a.getReachEngineAuth()),
+  logoutReachEngine: (): Promise<{ ok: boolean }> => callApi((a) => a.logoutReachEngine()),
+  getReachEngineTemplates: (): Promise<unknown[]> => callApi((a) => a.getReachEngineTemplates()),
+  getReachEngineIdentities: (): Promise<unknown[]> => callApi((a) => a.getReachEngineIdentities()),
+  getReachEngineCampaigns: (): Promise<unknown[]> => callApi((a) => a.getReachEngineCampaigns()),
+  getReachEngineProfile: (): Promise<Record<string, unknown>> =>
+    callApi((a) => a.getReachEngineProfile()),
+  previewLeadDistribution: (jobId: string, dailyLimit?: number) =>
+    callApi((a) => a.previewLeadDistribution(jobId, dailyLimit)),
+  pushDistributedLists: (payload: {
+    jobId: string;
+    listPrefix: string;
+    dailyLimit: number;
+    templateName?: string;
+  }) => callApi((a) => a.pushDistributedLists(payload)),
+  exportWith: (
+    jobId: string,
+    exporterId: string,
+    opts?: { emailOnly?: boolean }
+  ): Promise<ExportResult | null> => callApi((a) => a.exportWith(jobId, exporterId, opts)),
   runDetectors: (): Promise<DetectorReport> => callApi((a) => a.runDetectors()),
   installPlugin: (id: string): Promise<void> => callApi((a) => a.installPlugin(id)),
   uninstallPlugin: (id: string): Promise<void> => callApi((a) => a.uninstallPlugin(id)),

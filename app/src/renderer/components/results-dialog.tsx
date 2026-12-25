@@ -23,37 +23,18 @@ interface ResultsDialogProps {
   onClose: () => void;
 }
 
-/** The columns people actually read first; the rest are behind "All columns". */
-const KEY_COLUMNS = [
-  "title",
-  "category",
-  "phone",
-  "emails",
-  "website",
-  "review_rating",
-  "review_count",
-  "address",
-  "socials",
-  "website_phones",
-  "people",
-  "status",
-  "link",
-];
-
 export function ResultsDialog({ jobId, jobName, onClose }: ResultsDialogProps) {
   const live = useLiveScan();
   const running = live.jobId === jobId && (live.status === "running" || live.status === "pending");
   const [page, setPage] = useState(0);
-  const [allColumns, setAllColumns] = useState(false);
   const [emailOnly, setEmailOnly] = useState(false);
   const [query, setQuery] = useState("");
   const { data, isLoading, isError } = useResults(jobId, page, running);
 
   const columnIdx = useMemo(() => {
     if (!data) return [];
-    if (allColumns) return data.columns.map((_, i) => i);
-    return KEY_COLUMNS.map((c) => data.columns.indexOf(c)).filter((i) => i >= 0);
-  }, [data, allColumns]);
+    return data.columns.map((_, i) => i);
+  }, [data]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -91,7 +72,7 @@ export function ResultsDialog({ jobId, jobName, onClose }: ResultsDialogProps) {
             {data && <Badge variant="secondary">{data.total} leads</Badge>}
             {running && <Badge variant="warning">live</Badge>}
           </div>
-          {jobId && <ExportMenu jobId={jobId} />}
+          {jobId && <ExportMenu jobId={jobId} emailOnly={emailOnly} />}
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2 text-xs">
@@ -111,14 +92,6 @@ export function ResultsDialog({ jobId, jobName, onClose }: ResultsDialogProps) {
               onChange={(e) => setEmailOnly(e.target.checked)}
             />{" "}
             with email only
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={allColumns}
-              onChange={(e) => setAllColumns(e.target.checked)}
-            />{" "}
-            all columns
           </label>
           <div className="ml-auto flex items-center gap-1">
             <Button

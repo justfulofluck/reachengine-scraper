@@ -22,6 +22,8 @@ export interface LocationBounds {
 
 interface LocationSearchProps {
   onSelect: (lat: number, lon: number, bounds: LocationBounds | null) => void;
+  autoFocus?: boolean;
+  placeholder?: string;
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -49,7 +51,11 @@ function toBounds(r: NominatimResult): LocationBounds | null {
  * Floating city / place search with debounced Nominatim autocomplete.
  * Shows a suggestion dropdown while typing; supports full keyboard navigation.
  */
-export function LocationSearch({ onSelect }: LocationSearchProps) {
+export function LocationSearch({
+  onSelect,
+  autoFocus,
+  placeholder = "Search city, country, or place…",
+}: LocationSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NominatimResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -89,17 +95,6 @@ export function LocationSearch({ onSelect }: LocationSearchProps) {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Close the dropdown on outside click.
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, []);
-
   const select = useCallback(
     (r: NominatimResult) => {
       abortRef.current?.abort();
@@ -111,6 +106,21 @@ export function LocationSearch({ onSelect }: LocationSearchProps) {
     },
     [onSelect]
   );
+
+  // Close the dropdown on outside click (auto-selecting the top match if user didn't click one).
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        if (open && results.length > 0) {
+          select(results[Math.max(active, 0)] ?? results[0]);
+        } else {
+          setOpen(false);
+        }
+      }
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open, results, active, select]);
 
   /** Explicit search (button / Enter with no highlight): pick best result. */
   const searchNow = useCallback(async () => {
@@ -170,7 +180,8 @@ export function LocationSearch({ onSelect }: LocationSearchProps) {
       <div className="relative flex items-center rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-3)] shadow-[var(--shadow-control)] transition-shadow duration-[var(--dur-micro)] focus-within:border-[var(--color-accent)] focus-within:shadow-[0_0_0_3px_var(--tint-accent)]">
         <Search className="pointer-events-none ml-3 h-[15px] w-[15px] shrink-0 text-[var(--color-muted)]" />
         <Input
-          placeholder="Search city, country, or place…"
+          autoFocus={autoFocus}
+          placeholder={placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}

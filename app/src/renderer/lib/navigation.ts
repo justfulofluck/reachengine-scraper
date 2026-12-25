@@ -1,1 +1,1 @@
-export type View = "dashboard" | "map" | "campaigns" | "jobs" | "settings";
+export type View = "dashboard" | "map" | "campaigns" | "mailer" | "jobs" | "settings";

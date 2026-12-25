@@ -2,15 +2,12 @@ import {
   ClipboardList,
   LayoutDashboard,
   Layers,
+  LogOut,
+  Mail,
   Map as MapIcon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
-  Zap,
 } from "lucide-react";
-import { useState } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import logoMark from "@/assets/reachengine_mark.png";
 import type { View } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +15,7 @@ const NAV_ITEMS: { view: View; label: string; icon: typeof MapIcon }[] = [
   { view: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { view: "map", label: "New Scrape", icon: MapIcon },
   { view: "campaigns", label: "Campaigns", icon: Layers },
+  { view: "mailer", label: "Lead Distribution", icon: Mail },
   { view: "jobs", label: "Jobs", icon: ClipboardList },
   { view: "settings", label: "Settings", icon: Settings },
 ];
@@ -25,36 +23,43 @@ const NAV_ITEMS: { view: View; label: string; icon: typeof MapIcon }[] = [
 interface AppSidebarProps {
   active: View;
   onNavigate: (view: View) => void;
+  onLogout?: () => void;
+  collapsed?: boolean;
 }
 
-export function AppSidebar({ active, onNavigate }: AppSidebarProps) {
-  const [collapsed, setCollapsed] = useState(false);
-
+export function AppSidebar({ active, onNavigate, onLogout, collapsed = false }: AppSidebarProps) {
   return (
     <aside
       className={cn(
-        // Below 1024 the map view needs the width, so the rail becomes icons-only.
-        "flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+        "flex h-full shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width]",
         collapsed ? "w-14" : "w-52 max-lg:w-14"
       )}
     >
       {/* Logo / brand */}
       <div
         className={cn(
-          "mac-drag-region flex items-center gap-2.5 px-3 py-4",
-          collapsed && "justify-center px-0",
-          !collapsed && "max-lg:justify-center max-lg:px-0"
+          "mac-drag-region flex items-center py-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          collapsed ? "justify-center gap-0 px-0" : "gap-2.5 px-3 max-lg:justify-center max-lg:gap-0 max-lg:px-0"
         )}
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[var(--shadow-control)]">
-          <Zap className="h-[18px] w-[18px]" fill="currentColor" />
+        <img
+          src={logoMark}
+          alt="ReachEngine"
+          className="h-7 w-7 shrink-0 select-none object-contain"
+        />
+        <div
+          className={cn(
+            "flex min-w-0 flex-col leading-tight transition-all duration-200 ease-out",
+            collapsed
+              ? "w-0 overflow-hidden opacity-0"
+              : "opacity-100 max-lg:w-0 max-lg:overflow-hidden max-lg:opacity-0"
+          )}
+        >
+          <span className="truncate text-sm font-bold tracking-tight text-white">
+            Reach<span className="font-semibold text-[#CBD5E1]">Engine</span>
+          </span>
+          <span className="truncate text-[11px] text-muted-foreground">Desktop Scraper</span>
         </div>
-        {!collapsed && (
-          <div className="flex min-w-0 flex-col leading-tight max-lg:hidden">
-            <span className="truncate text-sm font-semibold tracking-[-0.01em]">Google Maps</span>
-            <span className="truncate text-[11px] text-muted-foreground">Leads Scraper</span>
-          </div>
-        )}
       </div>
 
       {/* Navigation */}
@@ -68,46 +73,54 @@ export function AppSidebar({ active, onNavigate }: AppSidebarProps) {
             className={cn(
               // macOS sidebars tint the selected row's glyph and label with the
               // accent; the fill stays neutral so the tint carries the state.
-              "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 text-sm font-medium transition-colors duration-[var(--dur-micro)]",
-              collapsed && "justify-center px-0",
-              !collapsed && "max-lg:justify-center max-lg:px-0",
+              "flex h-9 w-full cursor-pointer items-center rounded-[var(--radius-control)] text-sm font-medium transition-all duration-200 ease-out",
+              collapsed ? "justify-center gap-0 px-0" : "gap-2.5 px-2.5 max-lg:justify-center max-lg:gap-0 max-lg:px-0",
               active === view
                 ? "bg-[var(--color-fill-3)] text-[var(--text-accent)]"
                 : "text-sidebar-foreground hover:bg-[var(--color-fill-1)]"
             )}
           >
             <Icon className="h-[18px] w-[18px] shrink-0" />
-            {!collapsed && <span className="truncate max-lg:hidden">{label}</span>}
+            <span
+              className={cn(
+                "truncate transition-all duration-200 ease-out",
+                collapsed
+                  ? "w-0 overflow-hidden opacity-0"
+                  : "opacity-100 max-lg:w-0 max-lg:overflow-hidden max-lg:opacity-0"
+              )}
+            >
+              {label}
+            </span>
           </button>
         ))}
       </nav>
 
       {/* Footer */}
-      <div className="space-y-2 border-t border-sidebar-border px-2 pb-3 pt-2">
-        <div
-          className={cn(
-            "flex",
-            collapsed ? "justify-center" : "justify-end px-1 max-lg:justify-center max-lg:px-0"
-          )}
-        >
-          <ThemeToggle />
-        </div>
-        <div className={cn("flex", collapsed && "justify-center")}>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setCollapsed((c) => !c)}
-            className="h-7 w-7 text-muted-foreground"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
+      {onLogout && (
+        <div className="border-t border-sidebar-border px-2 pb-3 pt-2">
+          <button
+            type="button"
+            onClick={onLogout}
+            title="Logout"
+            className={cn(
+              "flex h-8 w-full cursor-pointer items-center rounded-[var(--radius-control)] text-xs text-muted-foreground transition-all duration-200 ease-out hover:bg-[var(--color-fill-1)] hover:text-foreground",
+              collapsed ? "justify-center gap-0 px-0" : "gap-2 px-2 max-lg:justify-center max-lg:gap-0 max-lg:px-0"
             )}
-          </Button>
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span
+              className={cn(
+                "truncate transition-all duration-200 ease-out",
+                collapsed
+                  ? "w-0 overflow-hidden opacity-0"
+                  : "opacity-100 max-lg:w-0 max-lg:overflow-hidden max-lg:opacity-0"
+              )}
+            >
+              Logout
+            </span>
+          </button>
         </div>
-      </div>
+      )}
     </aside>
   );
 }

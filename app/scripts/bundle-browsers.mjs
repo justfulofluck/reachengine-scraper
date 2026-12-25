@@ -51,12 +51,14 @@ const VERSION = chromium.browserVersion; // e.g. "151.0.7922.34"
 
 // Bundle dir name (matches electron-builder `browsers/<os>-${arch}`) → the
 // Chrome-for-Testing platform token used in the download URL and zip folder.
-const TARGETS = [
+const ALL_TARGETS = [
   { dir: "mac-arm64", token: "mac-arm64" },
   { dir: "mac-x64", token: "mac-x64" },
   { dir: "linux-x64", token: "linux64" },
   { dir: "win-x64", token: "win64" },
 ];
+const targetArg = process.argv.find((a) => a.startsWith("--target="))?.split("=")[1];
+const TARGETS = targetArg ? ALL_TARGETS.filter((t) => t.dir === targetArg) : ALL_TARGETS;
 
 async function download(url, dest) {
   console.log(`  ↓ ${url}`);

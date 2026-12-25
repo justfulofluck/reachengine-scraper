@@ -1,13 +1,11 @@
 import {
   Check,
-  ChevronDown,
   Copy,
   Download,
   ExternalLink,
   Loader2,
   Play,
   RefreshCw,
-  Save,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -16,7 +14,6 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -35,7 +32,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import {
   isInstalling,
   onInstallDone,
@@ -46,15 +42,12 @@ import {
 import {
   api,
   onEvent,
-  type ConfigField,
   type DetectorReport,
   type DetectorSiteResult,
-  type ExporterConfig,
   type McpStatus,
   type PluginInfo,
   type PluginSettings,
 } from "@/lib/wails";
-import { cn } from "@/lib/utils";
 
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -433,189 +426,6 @@ function PluginListCard({
   );
 }
 
-// ─── Exporters ──────────────────────────────────────────────────────────────
-
-function FieldInput({
-  field,
-  value,
-  onChange,
-}: {
-  field: ConfigField;
-  value: string | number | boolean | undefined;
-  onChange: (v: string | number | boolean) => void;
-}) {
-  const id = `field-${field.key}`;
-  if (field.type === "boolean") {
-    return (
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor={id} className="text-xs">
-          {field.label}
-        </Label>
-        <Switch
-          id={id}
-          checked={value === undefined ? field.default === true : value === true}
-          onCheckedChange={onChange}
-        />
-      </div>
-    );
-  }
-  const str = value === undefined ? String(field.default ?? "") : String(value);
-  const multiline =
-    field.type === "textarea" || (field.type === "secret" && field.key === "serviceAccount");
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">
-        {field.label}
-        {field.required && <span className="text-destructive"> *</span>}
-      </Label>
-      {multiline ? (
-        <Textarea
-          id={id}
-          rows={3}
-          value={str}
-          placeholder={field.placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          className={cn("text-xs", field.type === "secret" && "font-mono")}
-          spellCheck={false}
-        />
-      ) : (
-        <Input
-          id={id}
-          type={field.type === "secret" ? "password" : field.type === "number" ? "number" : "text"}
-          value={str}
-          placeholder={field.placeholder}
-          onChange={(e) =>
-            onChange(field.type === "number" ? Number(e.target.value) : e.target.value)
-          }
-          className="h-9 text-xs"
-          autoComplete="off"
-          spellCheck={false}
-        />
-      )}
-      {field.help && <Hint>{field.help}</Hint>}
-    </div>
-  );
-}
-
-function ExporterRow({
-  plugin,
-  saved,
-  save,
-}: {
-  plugin: PluginInfo;
-  saved: { config: ExporterConfig; autoOnComplete: boolean } | undefined;
-  save: (patch: Partial<PluginSettings>) => Promise<void>;
-}) {
-  const [config, setConfig] = useState<ExporterConfig>(saved?.config ?? {});
-  const [auto, setAuto] = useState(saved?.autoOnComplete ?? false);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    setConfig(saved?.config ?? {});
-    setAuto(saved?.autoOnComplete ?? false);
-  }, [saved]);
-  const fields = plugin.configFields ?? [];
-
-  const persist = async (next: { config: ExporterConfig; autoOnComplete: boolean }) => {
-    setSaving(true);
-    try {
-      await save({ exporters: { [plugin.id]: next } });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const autoSwitch = (
-    <div className="flex items-center justify-between gap-3">
-      <Label htmlFor={`auto-${plugin.id}`} className="text-xs">
-        Export automatically when a job completes
-        {plugin.target === "file" && (
-          <span className="text-muted-foreground"> (into the exports folder)</span>
-        )}
-      </Label>
-      <Switch
-        id={`auto-${plugin.id}`}
-        checked={auto}
-        onCheckedChange={(v) => {
-          setAuto(v);
-          void persist({ config, autoOnComplete: v });
-        }}
-      />
-    </div>
-  );
-
-  if (plugin.target !== "remote" || fields.length === 0) {
-    return (
-      <div className="space-y-1 py-2">
-        <div className="flex items-center gap-2 text-xs font-medium">
-          {plugin.name}
-          {plugin.fileExtension && (
-            <span className="text-muted-foreground">.{plugin.fileExtension}</span>
-          )}
-        </div>
-        {autoSwitch}
-      </div>
-    );
-  }
-
-  return (
-    <Collapsible className="py-2">
-      <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2 text-left text-xs font-medium">
-        {plugin.name}
-        {saved?.autoOnComplete && <Badge variant="default">auto</Badge>}
-        <ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-3 pt-3">
-        <Hint>{plugin.description}</Hint>
-        {fields.map((f) => (
-          <FieldInput
-            key={f.key}
-            field={f}
-            value={config[f.key]}
-            onChange={(v) => setConfig((c) => ({ ...c, [f.key]: v }))}
-          />
-        ))}
-        {autoSwitch}
-        <Button
-          size="sm"
-          disabled={saving}
-          onClick={() => void persist({ config, autoOnComplete: auto })}
-        >
-          {saving ? <Loader2 className="motion-safe:animate-spin" /> : <Save />}
-          Save {plugin.name}
-        </Button>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-function ExportersCard({
-  plugins,
-  settings,
-  save,
-}: {
-  plugins: PluginInfo[];
-  settings: PluginSettings;
-  save: (patch: Partial<PluginSettings>) => Promise<void>;
-}) {
-  const exporters = plugins.filter((p) => p.kind === "exporter");
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm">Exporters</CardTitle>
-        <CardDescription className="text-xs">
-          Send leads to files, Google Sheets, HubSpot or any webhook. Tokens and keys are encrypted
-          with your system keychain and never shown again after saving.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="divide-y divide-[var(--color-rule)]">
-        {exporters.map((p) => (
-          <ExporterRow key={p.id} plugin={p} saved={settings.exporters[p.id]} save={save} />
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
 // ─── MCP ────────────────────────────────────────────────────────────────────
 
 function McpCard({
@@ -947,7 +757,6 @@ export function PluginsSettings() {
   return (
     <>
       <EnginesCard plugins={plugins} settings={settings} save={save} />
-      <ExportersCard plugins={plugins} settings={settings} save={save} />
       <McpCard settings={settings} save={save} />
       <DetectorsCard />
       <PluginListCard plugins={plugins} settings={settings} save={save} reload={load} />

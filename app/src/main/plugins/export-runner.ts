@@ -12,7 +12,13 @@ export interface PlacesReader {
   summary(jobId: string): { places: number };
 }
 
-export function leadSource(store: PlacesReader, jobId: string, jobName: string): LeadSource {
+export function leadSource(
+  store: PlacesReader,
+  jobId: string,
+  jobName: string,
+  opts?: { emailOnly?: boolean }
+): LeadSource {
+  const emailOnly = Boolean(opts?.emailOnly);
   return {
     jobId,
     jobName,
@@ -23,7 +29,10 @@ export function leadSource(store: PlacesReader, jobId: string, jobName: string):
       for (let offset = 0; ; offset += size) {
         const batch = store.places(jobId, { limit: size, offset });
         if (batch.length === 0) return;
-        yield batch;
+        const filtered = emailOnly
+          ? batch.filter((e) => e.emails.some((em) => em.includes("@")))
+          : batch;
+        if (filtered.length > 0) yield filtered;
         if (batch.length < size) return;
         // Give IPC and the scan a turn between pages of a large export.
         await new Promise<void>((r) => setImmediate(r));

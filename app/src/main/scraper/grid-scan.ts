@@ -235,7 +235,9 @@ export class GridScanner {
     this.searches++;
 
     const fresh: Entry[] = [];
-    for (const e of filterAndSortWithinRadius(res.entries, o.lat, o.lon, o.radiusM)) {
+    const inRadius = filterAndSortWithinRadius(res.entries, o.lat, o.lon, o.radiusM);
+    const candidates = inRadius.length > 0 ? inRadius : res.entries;
+    for (const e of candidates) {
       if (o.addPlace(e)) fresh.push(e);
     }
     this.newPlaces += fresh.length;

@@ -1,13 +1,17 @@
 // MUST be first: points Playwright at the bundled browser before any module
 // (ipc -> engine -> playwright) loads the "playwright" package.
 import "./playwright-env";
-import { app, BrowserWindow, session, shell } from "electron";
+import { app, BrowserWindow, Menu, session, shell } from "electron";
 import path from "path";
 import { registerIpcHandlers } from "./ipc";
 import { moduleLogger } from "./logger";
 import { initAutoUpdater } from "./updater";
 
 const log = moduleLogger("main");
+
+if (process.platform === "win32") {
+  app.setAppUserModelId("com.reachengine.scraper");
+}
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -32,12 +36,22 @@ function contentSecurityPolicy(dev: boolean): string {
 }
 
 function createWindow(): void {
+  if (process.platform !== "darwin") {
+    Menu.setApplicationMenu(null);
+  }
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: "Google Maps Leads Scraper",
+    title: "ReachEngine Scraper",
+    icon: path.join(
+      __dirname,
+      "../../build",
+      process.platform === "win32" ? "icon.ico" : "icon.png"
+    ),
+    backgroundColor: "#161b1f",
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "../preload/index.js"),
       contextIsolation: true,

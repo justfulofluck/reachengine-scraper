@@ -7,7 +7,7 @@
  * how that chunk is doing.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Loader2, Pause, Play, Search, Square, Upload } from "lucide-react";
+import { CloudUpload, Loader2, Pause, Play, Search, Square, Upload } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Circle, GeoJSON, MapContainer, TileLayer, useMap } from "react-leaflet";
 import { toast } from "sonner";
@@ -280,7 +280,7 @@ export function CampaignsView() {
       const r = await api.exportCampaign(selected);
       if (r)
         toast.success(
-          `Exported ${r.count} leads (${r.duplicatesRemoved} duplicates removed, ${r.outsideArea} outside the area left out)`
+          `Saved ${r.count} leads to ${r.path} (${r.duplicatesRemoved} duplicates removed, ${r.outsideArea} outside the area left out)`
         );
     } catch (err) {
       toast.error(message(err));
@@ -434,7 +434,7 @@ export function CampaignsView() {
                 </Button>
               )}
               <Button size="sm" disabled={busy || sel.leads === 0} onClick={() => void exportCsv()}>
-                <Download className="h-3 w-3" /> Export CSV
+                <CloudUpload className="h-3 w-3" /> Save Leads
               </Button>
             </div>
           </section>

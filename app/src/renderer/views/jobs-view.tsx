@@ -2,7 +2,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronRight,
-  Download,
+  CloudUpload,
   Eye,
   Group,
   Loader2,
@@ -300,11 +300,11 @@ export function JobsView({ onNavigate }: { onNavigate: (view: View) => void }) {
               <Eye className="h-3.5 w-3.5" />
             </IconButton>
             <IconButton
-              title="Export CSV"
+              title="Save Leads"
               disabled={!hasLeads || exportJob.isPending}
               onClick={() => exportJob.mutate(job.id)}
             >
-              <Download className="h-3.5 w-3.5" />
+              <CloudUpload className="h-3.5 w-3.5" />
             </IconButton>
             <IconButton title="Delete job" danger onClick={() => handleDelete(job.id)}>
               <Trash2 className="h-3.5 w-3.5" />

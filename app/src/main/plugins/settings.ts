@@ -50,6 +50,8 @@ export interface PluginSettings {
    * and an earlier push-back from Google.
    */
   maxConcurrentJobs: number;
+  /** Saved proxy list (one URL per line) used by new scrape jobs. */
+  proxies?: string;
 }
 
 export interface Cipher {
@@ -70,6 +72,7 @@ export function defaultSettings(): PluginSettings {
     exporters: {},
     mcp: { enabled: false, port: 7823, token: newToken(), allowControl: true },
     maxConcurrentJobs: 1,
+    proxies: "",
   };
 }
 

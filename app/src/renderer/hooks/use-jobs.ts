@@ -48,9 +48,12 @@ export function useDeleteJob() {
 
 export function useExportJob() {
   return useMutation({
-    mutationFn: (id: string) => api.exportResults(id),
-    onSuccess: (path) => toast.success(`Exported: ${path}`),
-    onError: (err) => toast.error(`Export failed: ${err}`),
+    mutationFn: (id: string) => api.exportWith(id, "reachengine"),
+    onSuccess: (res) => {
+      if (res) toast.success(`Saved ${res.exported} leads to ${res.location}`);
+    },
+    onError: (err) =>
+      toast.error(`Save leads failed: ${err instanceof Error ? err.message : String(err)}`),
   });
 }
 
