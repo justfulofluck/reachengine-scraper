@@ -1,3 +1,4 @@
+import { GlobeMap, type GlobeMapMode } from "@/components/globe-map";
 import L from "leaflet";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -56,6 +57,7 @@ interface MapViewProps {
 export function MapView({ onNavigate }: MapViewProps) {
   const [form, setForm] = useState<ScrapeFormState>(DEFAULT_FORM);
   const [showGrid, setShowGrid] = useState(true);
+  const [mapMode, setMapMode] = useState<GlobeMapMode>("satellite");
   const [askCity, setAskCity] = useState(true);
 
   // Start new scans with the default request method from Settings → Plugins,
@@ -233,43 +235,19 @@ export function MapView({ onNavigate }: MapViewProps) {
 
       {/* The map */}
       <div className="relative h-full min-w-0 flex-1 overflow-hidden">
-        <MapContainer
-          center={[lat, lon]}
-          zoom={13}
-          zoomControl={false}
-          attributionControl={false}
-          className="h-full w-full"
-        >
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
-          <MapInstance mapRef={mapRef} />
-          <ClickHandler
-            onClick={(a, b) => {
-              setAskCity(false);
-              setCenter(a, b);
-            }}
-          />
-          <Marker position={[lat, lon]} draggable eventHandlers={{ dragend: handleMarkerDrag }} />
-          <Circle
-            center={[lat, lon]}
-            radius={form.radius}
-            pathOptions={{
-              color: palette.accent,
-              fillColor: palette.accent,
-              fillOpacity: 0.05,
-              weight: 1.5,
-              dashArray: "6 4",
-            }}
-          />
-          <GridOverlay
-            lat={lat}
-            lon={lon}
-            radius={form.radius}
-            zoom={form.zoom}
-            visible={showGrid && !liveActive}
-          />
-          {liveActive && <LiveTilesLayer />}
-          {liveActive && <LiveLeadsLayer />}
-        </MapContainer>
+        <GlobeMap
+          lat={lat}
+          lon={lon}
+          radiusKm={form.radius / 1000}
+          zoom={form.zoom}
+          dark={true}
+          showGrid={showGrid || liveActive}
+          mapMode={mapMode}
+          onCenterChange={(a, b) => {
+            setAskCity(false);
+            setCenter(a, b);
+          }}
+        />
 
         {/* Prompt for city when New Scrape opens without an active job */}
         {!liveActive && askCity && (
@@ -309,25 +287,53 @@ export function MapView({ onNavigate }: MapViewProps) {
           <div className="pointer-events-auto w-[clamp(13rem,22vw,20rem)]">
             <LocationSearch onSelect={handleLocationSelect} />
           </div>
-          {!liveActive && (
-            <button
-              type="button"
-              onClick={() => setShowGrid((v) => !v)}
-              aria-pressed={showGrid}
-              className={cn(
-                "pointer-events-auto flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--color-rule)] bg-[var(--color-paper-3)] px-2.5 text-xs font-medium shadow-[var(--shadow-control)] transition-colors duration-[var(--dur-micro)]",
-                showGrid
-                  ? "text-[var(--text-accent)]"
-                  : "text-foreground hover:bg-[var(--color-fill-1)]"
-              )}
-            >
-              <Grid className="h-[15px] w-[15px]" />
-              <span className="max-sm:hidden">
-                {showGrid ? `${gridCellCount.toLocaleString()} tiles shown` : "Show tiles"}
-              </span>
-              <span className="hidden max-sm:inline">{gridCellCount.toLocaleString()}</span>
-            </button>
-          )}
+          <div className="pointer-events-auto flex items-center gap-2">
+            <div className="flex h-8 items-center rounded-[var(--radius-control)] border border-[var(--color-rule)] bg-[var(--color-paper-3)] p-0.5 text-xs font-medium shadow-[var(--shadow-control)]">
+              <button
+                type="button"
+                onClick={() => setMapMode("satellite")}
+                className={cn(
+                  "h-full cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2.5 transition-colors",
+                  mapMode === "satellite"
+                    ? "bg-[var(--color-fill-3)] text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Satellite
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapMode("vice")}
+                className={cn(
+                  "h-full cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2.5 transition-colors",
+                  mapMode === "vice"
+                    ? "bg-gradient-to-r from-fuchsia-600 to-cyan-500 text-white"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Vice 3D
+              </button>
+            </div>
+            {!liveActive && (
+              <button
+                type="button"
+                onClick={() => setShowGrid((v) => !v)}
+                aria-pressed={showGrid}
+                className={cn(
+                  "flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--color-rule)] bg-[var(--color-paper-3)] px-2.5 text-xs font-medium shadow-[var(--shadow-control)] transition-colors duration-[var(--dur-micro)]",
+                  showGrid
+                    ? "text-[var(--text-accent)]"
+                    : "text-foreground hover:bg-[var(--color-fill-1)]"
+                )}
+              >
+                <Grid className="h-[15px] w-[15px]" />
+                <span className="max-sm:hidden">
+                  {showGrid ? `${gridCellCount.toLocaleString()} tiles shown` : "Show tiles"}
+                </span>
+                <span className="hidden max-sm:inline">{gridCellCount.toLocaleString()}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

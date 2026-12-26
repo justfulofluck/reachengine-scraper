@@ -50,14 +50,18 @@ function Shell({ onLogout }: { onLogout: () => void }) {
     <div className="flex h-full overflow-hidden">
       <AppSidebar active={view} onNavigate={setView} onLogout={onLogout} collapsed={view === "map" || view === "campaigns"} />
       <main className="min-w-0 flex-1 overflow-hidden">
-        <div key={view} className="page-enter h-full w-full">
-          {view === "dashboard" && <DashboardView onNavigate={setView} />}
-          {view === "map" && <MapView onNavigate={setView} />}
-          {view === "campaigns" && <CampaignsView />}
-          {view === "mailer" && <MailCampaignsView />}
-          {view === "jobs" && <JobsView onNavigate={setView} />}
-          {view === "settings" && <SettingsView />}
+        <div className={view === "map" ? "page-enter h-full w-full" : "hidden"}>
+          <MapView onNavigate={setView} />
         </div>
+        {view !== "map" && (
+          <div key={view} className="page-enter h-full w-full">
+            {view === "dashboard" && <DashboardView onNavigate={setView} />}
+            {view === "campaigns" && <CampaignsView />}
+            {view === "mailer" && <MailCampaignsView />}
+            {view === "jobs" && <JobsView onNavigate={setView} />}
+            {view === "settings" && <SettingsView />}
+          </div>
+        )}
       </main>
     </div>
   );

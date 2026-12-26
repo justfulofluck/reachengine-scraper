@@ -10,6 +10,8 @@ interface NominatimResult {
   display_name: string;
   lat: string;
   lon: string;
+  type?: string;
+  addresstype?: string;
   boundingbox: string[];
 }
 
@@ -31,11 +33,32 @@ interface LocationSearchProps {
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 
 async function fetchPlaces(q: string, limit: number, signal: AbortSignal) {
-  const url = `${NOMINATIM}?format=json&limit=${limit}&q=${encodeURIComponent(q)}`;
+  const url = `${NOMINATIM}?format=jsonv2&limit=${Math.max(limit, 8)}&q=${encodeURIComponent(q)}`;
   const res = await fetch(url, { signal, headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
   const data: unknown = await res.json();
-  return Array.isArray(data) ? (data as NominatimResult[]) : [];
+  const list = Array.isArray(data) ? (data as NominatimResult[]) : [];
+  const rank = (r: NominatimResult) => {
+    const t = (r.addresstype || r.type || "").toLowerCase();
+    if (t === "city" || t === "town") return 0;
+    if (t === "village" || t === "suburb" || t === "municipality") return 1;
+    if (t === "administrative" || t === "county" || t === "state_district") return 3;
+    return 2;
+  };
+  const sorted = [...list].sort((a, b) => rank(a) - rank(b));
+  // If we already have a city/town with a given primary name, drop district/admin
+  // boundaries with that exact same name so the pin always lands on the city center.
+  const cityNames = new Set(
+    sorted
+      .filter((r) => rank(r) === 0)
+      .map((r) => (r.display_name.split(",")[0] ?? "").trim().toLowerCase())
+  );
+  const filtered = sorted.filter((r) => {
+    if (rank(r) < 3) return true;
+    const primary = (r.display_name.split(",")[0] ?? "").trim().toLowerCase();
+    return !cityNames.has(primary);
+  });
+  return filtered.slice(0, limit);
 }
 
 function toBounds(r: NominatimResult): LocationBounds | null {

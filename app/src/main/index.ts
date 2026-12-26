@@ -23,13 +23,14 @@ let mainWindow: BrowserWindow | null = null;
 function contentSecurityPolicy(dev: boolean): string {
   const script = dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
   const connect = dev
-    ? "connect-src 'self' https://nominatim.openstreetmap.org ws://localhost:5173 http://localhost:5173"
-    : "connect-src 'self' https://nominatim.openstreetmap.org";
+    ? "connect-src 'self' https: ws://localhost:5173 http://localhost:5173"
+    : "connect-src 'self' https:";
   return [
     "default-src 'self'",
     script,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://*.tile.openstreetmap.org",
+    "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com",
+    "worker-src 'self' blob:",
     connect,
     "font-src 'self' data:",
   ].join("; ");
